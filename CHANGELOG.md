@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-28
+
+### Fixed
+
+- preserve rejected values in typebox errors
+- import typebox from the host-provided package
+
+### Changed
+
+- Merge pull request #37 from GroepOnline/fix/typebox-peer-dep
+- Add pre-commit hooks (husky + lint-staged + prettier) (#36)
+
 ## [0.13.0] - 2026-11-21
 
 ### Changed
