@@ -1,5 +1,5 @@
-import { Type, type Static, type TSchema } from "@sinclair/typebox";
-import { Value } from "@sinclair/typebox/value";
+import { Type, type Static, type TSchema } from "typebox";
+import { Value } from "typebox/value";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Constants
@@ -524,12 +524,31 @@ export interface ValidationResult {
   errors: ValidationError[];
 }
 
+function valueAtJsonPointer(root: unknown, pointer: string): unknown {
+  if (!pointer) return root;
+  let current = root;
+  for (const segment of pointer.split("/").slice(1)) {
+    if (current === null || typeof current !== "object") return undefined;
+    const key = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
+
 export function validate<T extends TSchema>(schema: T, value: unknown): ValidationResult {
   try {
     if (Value.Check(schema, value)) return { valid: true, errors: [] };
     const errors: ValidationError[] = [];
-    for (const error of Value.Errors(schema, value)) {
-      errors.push({ path: error.path, message: error.message, value: error.value });
+    for (const raw of Value.Errors(schema, value)) {
+      // typebox 1.x reports instancePath (older releases used path) and omits value from its types.
+      const error = raw as { path?: string; instancePath?: string; message: string; value?: unknown };
+      const pointer = error.path ?? error.instancePath ?? "";
+      const errorPath = pointer.replace(/^\//, "");
+      errors.push({
+        path: errorPath || "root",
+        message: error.message,
+        value: error.value ?? valueAtJsonPointer(value, pointer),
+      });
     }
     return { valid: false, errors };
   } catch (e) {

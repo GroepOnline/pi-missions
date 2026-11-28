@@ -44,6 +44,19 @@ describe("Schema Validation", () => {
     expect(formatted).toContain("id:");
   });
 
+  it("preserves rejected nested values in typebox 1.x errors", () => {
+    const invalid = {
+      title: "Test",
+      milestones: [
+        { id: "M01", title: "M1", description: "D", features: [] },
+        { id: "M02", title: "M2", description: "D", features: [{ id: 42 }] },
+      ],
+    };
+    const result = validate(WizardOutputSchema, invalid);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((error) => error.path === "milestones/1/features/0/id" && error.value === 42)).toBe(true);
+  });
+
   it("accepts valid feature structure", () => {
     const valid = {
       id: "F001",
