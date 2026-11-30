@@ -31,6 +31,16 @@ else
     set +e
     npm publish --access public --provenance 2>"$publish_err"
     publish_status=$?
+    # GitHub EMU enterprises scope the Actions OIDC issuer to
+    # https://token.actions.githubusercontent.com/<enterprise>, which npm's
+    # provenance verifier rejects (E422, "Unsupported OIDC token issuer").
+    # Retry once without provenance for that exact rejection only; every
+    # other publish error still fails closed.
+    if [ "$publish_status" -ne 0 ] && grep -qi 'Unsupported OIDC token issuer' "$publish_err"; then
+      echo "warning: npm rejected the provenance bundle (enterprise-scoped OIDC issuer); retrying without --provenance" >&2
+      npm publish --access public --no-provenance 2>"$publish_err"
+      publish_status=$?
+    fi
     set -e
     cat "$publish_err" >&2
     if [ "$publish_status" -ne 0 ]; then
