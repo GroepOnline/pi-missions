@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- motion layer for the Mission Control overlay: one shared, lease-based
+  `MotionClock` with zero frames at rest, `AnimatedNumber` fills that retarget
+  from the displayed value, sub-cell progress bars, steady-width
+  percent/counter/elapsed formatting, and live elapsed time for a running
+  feature (`docs/tui-motion.md`)
+
+### Changed
+
+- progress bars in the overlay, `dashboardRows`, `statusText` and the analytics
+  dashboard now share `barFor`/`subCellBar` and the named `BAR_WIDTH` /
+  `LAYOUT` / `THRESHOLD` tokens instead of per-widget magic numbers
+- elapsed time reads `⏱ Active 20min 04s` on every render of a started feature
+  instead of appearing minute-rounded after ten minutes
+
 ## [0.15.0] - 2026-11-30
 
 ### Fixed

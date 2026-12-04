@@ -1,5 +1,11 @@
 import type { Feature, MissionState } from "../core/types.js";
-import { getActiveFeature, getAllFeatures, getMissionPhase, progress } from "../core/state.js";
+import {
+  getActiveFeature,
+  getAllFeatures,
+  getMissionPhase,
+  progress,
+} from "../core/state.js";
+import { barFor } from "../ui/motion/bar.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // UI Primitives (inline — tiny helpers, not worth a separate file)
@@ -10,44 +16,64 @@ export function clip(text: string, max = 88): string {
 }
 
 export function progressBar(done: number, total: number, width = 16): string {
-  if (total === 0) return `[${"░".repeat(width)}]`;
-  const ratio = Math.max(0, Math.min(1, done / total));
-  const filled = Math.round(ratio * width);
-  return `[${"█".repeat(filled)}${"░".repeat(width - filled)}]`;
+  return barFor(done, total, width);
 }
 
 export function featureStatusIcon(status: string): string {
   switch (status) {
-    case "done": return "✅";
-    case "active": return "➡️";
-    case "blocked": return "⛔";
-    case "failed": return "❌";
-    case "waiting": return "⏳";
-    default: return "•";
+    case "done":
+      return "✅";
+    case "active":
+      return "➡️";
+    case "blocked":
+      return "⛔";
+    case "failed":
+      return "❌";
+    case "waiting":
+      return "⏳";
+    default:
+      return "•";
   }
 }
 
 export function missionStatusIcon(status: string): string {
   switch (status) {
-    case "complete": return "✅";
-    case "paused": return "⏸";
-    case "blocked": return "⛔";
-    case "budget_limited": return "⚠️";
-    default: return "🎯";
+    case "complete":
+      return "✅";
+    case "paused":
+      return "⏸";
+    case "blocked":
+      return "⛔";
+    case "budget_limited":
+      return "⚠️";
+    default:
+      return "🎯";
   }
 }
 
-export function acceptanceProgress(feature: Feature): { done: number; total: number; label: string } {
-  const done = feature.acceptance.filter(ac => ac.verified || ac.waived).length;
-  return { done, total: feature.acceptance.length, label: `${done}/${feature.acceptance.length}` };
+export function acceptanceProgress(feature: Feature): {
+  done: number;
+  total: number;
+  label: string;
+} {
+  const done = feature.acceptance.filter(
+    (ac) => ac.verified || ac.waived
+  ).length;
+  return {
+    done,
+    total: feature.acceptance.length,
+    label: `${done}/${feature.acceptance.length}`,
+  };
 }
 
 export function pendingAcceptance(feature: Feature, arrow = "→"): string[] {
   return feature.acceptance
-    .filter(ac => !ac.verified && !ac.waived)
-    .map(ac => ac.checkType === "bash" && ac.checkCommand
-      ? `${ac.id}: ${ac.description} ${arrow} ${ac.checkCommand}`
-      : `${ac.id}: ${ac.description}`);
+    .filter((ac) => !ac.verified && !ac.waived)
+    .map((ac) =>
+      ac.checkType === "bash" && ac.checkCommand
+        ? `${ac.id}: ${ac.description} ${arrow} ${ac.checkCommand}`
+        : `${ac.id}: ${ac.description}`
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -56,9 +82,12 @@ export function pendingAcceptance(feature: Feature, arrow = "→"): string[] {
 
 function phaseLine(phase: string): string {
   switch (phase) {
-    case "planning": return "🔍 Phase: planning — explore, read, clarify. Avoid writes. Read-only bash.";
-    case "verification": return "✅ Phase: verification — run checks, capture evidence, report exact gaps.";
-    default: return "🔧 Phase: execution — smallest change that satisfies acceptance criteria.";
+    case "planning":
+      return "🔍 Phase: planning — explore, read, clarify. Avoid writes. Read-only bash.";
+    case "verification":
+      return "✅ Phase: verification — run checks, capture evidence, report exact gaps.";
+    default:
+      return "🔧 Phase: execution — smallest change that satisfies acceptance criteria.";
   }
 }
 
@@ -81,7 +110,11 @@ export function buildMissionBanner(mission: MissionState): string {
   ];
 
   if (active) {
-    lines.push("", `  ▶ ${active.id}: ${active.title} [${phase}]`, `  ${active.description}`);
+    lines.push(
+      "",
+      `  ▶ ${active.id}: ${active.title} [${phase}]`,
+      `  ${active.description}`
+    );
   } else {
     lines.push("", "  No active feature.");
   }
@@ -92,11 +125,15 @@ export function buildMissionBanner(mission: MissionState): string {
 // Layer 2: Feature brief (~8-12 lines)
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function buildFeatureBrief(mission: MissionState, feature: Feature, tokenBudget = 250): string {
+export function buildFeatureBrief(
+  mission: MissionState,
+  feature: Feature,
+  tokenBudget = 250
+): string {
   const phase = getMissionPhase(mission);
   const allFeatures = getAllFeatures(mission);
-  const pendingCount = allFeatures.filter(f => f.status === "pending").length;
-  const blockedCount = allFeatures.filter(f => f.status === "blocked").length;
+  const pendingCount = allFeatures.filter((f) => f.status === "pending").length;
+  const blockedCount = allFeatures.filter((f) => f.status === "blocked").length;
 
   const lines: string[] = [];
   let used = 0;
@@ -111,7 +148,8 @@ export function buildFeatureBrief(mission: MissionState, feature: Feature, token
   }
 
   // Goal path
-  const milestoneTitle = mission.milestones.find(m => m.id === feature.milestoneId)?.title ?? "";
+  const milestoneTitle =
+    mission.milestones.find((m) => m.id === feature.milestoneId)?.title ?? "";
   add(`Goal path: ${milestoneTitle} > ${feature.title}`);
   add("");
 
@@ -194,7 +232,7 @@ export function buildMissionContext(mission: MissionState): string {
   const help = buildMissionHelp();
 
   const allFeatures = getAllFeatures(mission);
-  const doneRecent = allFeatures.filter(f => f.status === "done").slice(-3);
+  const doneRecent = allFeatures.filter((f) => f.status === "done").slice(-3);
 
   const parts = [banner];
   if (brief) parts.push("", brief);
@@ -204,18 +242,22 @@ export function buildMissionContext(mission: MissionState): string {
   parts.push("", `### Goal Tree`);
   if (active) parts.push(`▶ ${active.title}`);
   if (doneRecent.length) {
-    const recent = doneRecent.map(f => `✅ ${f.id} ${f.title}`).join("  |  ");
+    const recent = doneRecent.map((f) => `✅ ${f.id} ${f.title}`).join("  |  ");
     if (recent) parts.push(`### Recently completed: ${recent}`);
   }
 
-  parts.push("", "Work only on the active feature unless the user or /mission next changes it.");
+  parts.push(
+    "",
+    "Work only on the active feature unless the user or /mission next changes it."
+  );
   return parts.join("\n");
 }
 
 /** Lean context: banner + feature brief only. ~250 tokens */
 export function buildLeanContext(mission: MissionState): string {
   const active = getActiveFeature(mission);
-  if (!active) return `${buildMissionBanner(mission)}\n\nNo active feature. Use \`/mission status\` for overview.`;
+  if (!active)
+    return `${buildMissionBanner(mission)}\n\nNo active feature. Use \`/mission status\` for overview.`;
 
   const acLines = active.acceptance.map((a) => {
     const mark = a.verified || a.waived ? "[x]" : "[ ]";
@@ -250,9 +292,15 @@ export function completionSignal(text: string): boolean {
   if (!text) return false;
   const lower = text.toLowerCase();
   return [
-    "klaar", "done", "complete", "completed", "voltooid",
-    "tests pass", "tests slagen", "implemented",
-  ].some(s => lower.includes(s));
+    "klaar",
+    "done",
+    "complete",
+    "completed",
+    "voltooid",
+    "tests pass",
+    "tests slagen",
+    "implemented",
+  ].some((s) => lower.includes(s));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════════
@@ -265,19 +313,26 @@ export function completionSignal(text: string): boolean {
  * Skips done dependencies since they're already satisfied.
  * Returns chain from immediate dep → root.
  */
-export function dependsOnChain(mission: MissionState, feature: Feature): Array<{ id: string; status: string; title: string }> {
+export function dependsOnChain(
+  mission: MissionState,
+  feature: Feature
+): Array<{ id: string; status: string; title: string }> {
   const chain: Array<{ id: string; status: string; title: string }> = [];
   const visited = new Set<string>();
 
   function trace(fId: string): void {
     if (visited.has(fId)) return;
     visited.add(fId);
-    const f = mission.milestones.flatMap(m => m.features).find(f => f.id === fId);
+    const f = mission.milestones
+      .flatMap((m) => m.features)
+      .find((f) => f.id === fId);
     if (!f) return;
     if (f.status === "done") return; // Skip satisfied deps
     chain.push({ id: f.id, status: f.status, title: f.title });
     for (const depId of f.dependsOn) {
-      const dep = mission.milestones.flatMap(m => m.features).find(f => f.id === depId);
+      const dep = mission.milestones
+        .flatMap((m) => m.features)
+        .find((f) => f.id === depId);
       if (!dep || dep.status === "done") continue;
       trace(depId);
     }
@@ -291,12 +346,19 @@ export function dependsOnChain(mission: MissionState, feature: Feature): Array<{
  * Formats a dependency chain as a compact visual string.
  * E.g.: "🔗 F001(•) Plan → F002(⏳) Scope → F003(⛔) Blocked"
  */
-export function formatDepChain(chain: Array<{ id: string; status: string; title?: string }>): string {
+export function formatDepChain(
+  chain: Array<{ id: string; status: string; title?: string }>
+): string {
   if (!chain.length) return "";
   const statusIcon: Record<string, string> = {
-    pending: "•", waiting: "⏳", blocked: "⛔", active: "➡️", done: "✅", failed: "❌",
+    pending: "•",
+    waiting: "⏳",
+    blocked: "⛔",
+    active: "➡️",
+    done: "✅",
+    failed: "❌",
   };
-  const parts = chain.map(n => {
+  const parts = chain.map((n) => {
     const icon = statusIcon[n.status] ?? "•";
     const label = n.title ? ` ${clip(n.title, 20)}` : "";
     return `${n.id}(${icon}${label})`;
