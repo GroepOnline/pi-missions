@@ -41,16 +41,14 @@ export class AnimatedNumber {
   setTarget(target: number, now: number, durationMs?: number): void {
     const next = Number.isFinite(target) ? target : this.to;
     if (next === this.to) return;
-    // Sample the displayed value under the duration currently on screen. A new
-    // leg may be shorter than the one it interrupts; applying it first would
-    // evaluate this instant against the new curve and jump the value forward.
+    // Interpolate from what is on screen — computed with the in-flight
+    // duration — before the new duration is stored.
     const displayed = this.valueAt(now);
     if (durationMs !== undefined) {
       this.durationMs = Number.isFinite(durationMs)
         ? Math.max(0, durationMs)
         : 0;
     }
-    // Interpolate from what is on screen, not from the previous target.
     this.from = displayed;
     this.to = next;
     this.startMs = now;

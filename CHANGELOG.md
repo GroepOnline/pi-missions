@@ -17,9 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- progress bars in the overlay, `dashboardRows` and the analytics dashboard
-  now share `barFor`/`subCellBar` and the named `BAR_WIDTH` / `LAYOUT` /
-  `THRESHOLD` tokens instead of per-widget magic numbers
+- progress bars in the overlay and `dashboardRows` now share
+  `barFor`/`subCellBar` and the named `BAR_WIDTH` / `LAYOUT` / `THRESHOLD`
+  tokens; the analytics dashboard now uses `subCellBar` with its existing
+  fixed widths
 - elapsed time reads `⏱ Active 20min 04s` on every render of a running feature
   instead of appearing minute-rounded after ten minutes
 

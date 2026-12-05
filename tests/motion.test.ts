@@ -149,6 +149,11 @@ describe("AnimatedNumber", () => {
 
     a.setTarget(0.5, 100, 180);
     expect(a.valueAt(100)).toBeCloseTo(displayed);
+    // Halfway through the retarget the value must still be interpolating; an
+    // instant retarget would already read 0.5.
+    const mid = a.valueAt(190);
+    expect(mid).toBeGreaterThan(displayed);
+    expect(mid).toBeLessThan(0.5);
     expect(a.valueAt(280)).toBeCloseTo(0.5);
   });
 
