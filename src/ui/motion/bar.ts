@@ -9,7 +9,7 @@ export interface BarOptions {
   full?: string;
   empty?: string;
   partial?: readonly string[];
-  brackets?: boolean;
+  hasBrackets?: boolean;
 }
 
 /** Fill fraction 0..1 into a fixed-width bar with eighth-block partial cells. */
@@ -21,7 +21,7 @@ export function subCellBar(
   const full = options.full ?? GLYPH.full;
   const empty = options.empty ?? GLYPH.empty;
   const partial = options.partial ?? GLYPH.partial;
-  const brackets = options.brackets ?? true;
+  const brackets = options.hasBrackets ?? true;
 
   if (!(width > 0)) return brackets ? "[]" : "";
   const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));

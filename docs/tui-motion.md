@@ -36,8 +36,9 @@ const release = getMotionClock().lease({
 Every animated value is a pure function of wall-clock time.
 
 - `AnimatedNumber` (`animation.ts`) stores `from`, `to`, `startMs`, and
-  returns `from + (to - from) * ease(name, t)`. A late frame slows the motion
-  down; it never skips ahead.
+  returns `from + (to - from) * ease(name, t)`. A late frame lands on the
+  later wall-clock phase, so it can skip intermediate rendered positions but
+  never drifts behind real elapsed time.
 - Retargeting starts from the _displayed_ value, so a fill interrupted halfway
   continues from where it is instead of restarting from zero.
 - `phaseAt(now, periodMs, anchorMs)` returns a wrapped 0..1 phase anchored to a
@@ -49,7 +50,8 @@ state at the same instants produce identical strings.
 
 ## Tokens
 
-Numbers live in `tokens.ts`, never in a widget.
+Motion constants live in `tokens.ts`; widgets pick named cadences, durations
+and bar widths from there instead of inventing their own.
 
 | Group      | Names                                                                                                                                                     |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,9 +73,11 @@ splits each cell into eighths with partial block glyphs (`▏▎▍▌▋▊▉`
 a 16-cell mission bar 128 positions and turns progress into travel instead of a
 step ladder.
 
-Exact ratios land on whole cells, so `barFor(done, total, width)` reproduces the
-previous `[█████░░░░░]` output for every count pair, including the boundaries
-(`0/0`, `10/10`, `11/10`) that `tests/context.test.ts` pins.
+Exact ratios land on whole cells, so `barFor(done, total, width)` matches the
+previous `[█████░░░░░]` output at cell boundaries (`0/0`, `10/10`, `11/10`,
+pinned in `tests/motion.test.ts`); off-boundary ratios emit one partial glyph.
+`progressBar` keeps the legacy whole-cell contract pinned by
+`tests/context.test.ts`.
 
 ## Steady width
 
@@ -94,6 +98,7 @@ The Mission Control overlay leases frames only for travelling values:
 | Milestone bars          | sub-cell fill, no timer                                                                                         |
 
 `dispose()` releases every lease, so closing the overlay returns the shared
-clock to zero consumers. An overlay that is open but settled holds no leases
-either: the fill lease releases itself on the frame that lands on the target,
-and the elapsed lease only exists while a feature is actually running.
+clock to zero consumers. An overlay that is open but settled holds no fill
+lease either: it releases itself on the frame that lands on the target. The
+elapsed lease only exists while a feature is actually running, so a settled
+overlay with no running feature is fully lease-free.

@@ -78,10 +78,10 @@ function tokenBudgetBar(
   return `${subCellBar(ratio, width)} ${used.toLocaleString()}/${budget.toLocaleString()} (${percentLabel(ratio)})`;
 }
 
-/** Runtime line for a feature that has started: stable width, never minute-rounded. */
+/** Runtime line for a feature that is running: stable width, never minute-rounded. */
 export function activityNotes(feature: Feature, now = Date.now()): string[] {
   const notes: string[] = [];
-  if (feature.startedAt)
+  if (feature.status === "active" && feature.startedAt !== undefined)
     notes.push(`⏱ Active ${elapsedLabel(now - feature.startedAt)}`);
   if (feature.toolCallCount > THRESHOLD.noisyToolCalls)
     notes.push(`🔧 ${feature.toolCallCount} tool calls`);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { TUI } from "@earendil-works/pi-tui";
 import {
   AnimatedNumber,
   BAR_WIDTH,
@@ -26,7 +27,14 @@ function overlayHarness() {
   // No running feature: the only motion is the fill travelling to 2/3.
   mission.activeFeatureId = undefined;
   for (const f of mission.milestones[0]!.features) f.startedAt = undefined;
-  const tui = { hideOverlay: () => {}, requestRender: () => {} };
+  const tui = {
+    hideOverlay: () => {
+      /* empty */
+    },
+    requestRender: () => {
+      /* empty */
+    },
+  } as unknown as TUI;
   return { mission, tui };
 }
 
@@ -34,7 +42,7 @@ function overlayHarness() {
 
 function virtualClock(startMs = 1_000) {
   let nowMs = startMs;
-  const pending: Array<{ fn: () => void; dueAt: number; id: number }> = [];
+  const pending: { fn: () => void; dueAt: number; id: number }[] = [];
   let id = 0;
   const clock = new MotionClock({
     now: () => nowMs,
@@ -61,7 +69,11 @@ function virtualClock(startMs = 1_000) {
     }
     nowMs = target;
   };
-  return { clock, advance, pending, now: () => nowMs };
+  // Move the wall clock without firing timers: the next fired frame is "late".
+  const jump = (ms: number) => {
+    nowMs += ms;
+  };
+  return { clock, advance, jump, pending, now: () => nowMs };
 }
 
 describe("phaseAt", () => {
@@ -143,6 +155,20 @@ describe("AnimatedNumber", () => {
     const a = new AnimatedNumber(5, { durationMs: DURATION.move }, 0);
     expect(a.settled(0)).toBe(true);
   });
+
+  it("treats a non-finite duration as instant so the value can settle", () => {
+    const nan = new AnimatedNumber(0, { durationMs: Number.NaN }, 0);
+    nan.setTarget(1, 0);
+    expect(nan.valueAt(0)).toBe(1);
+    expect(nan.settled(0)).toBe(true);
+    const inf = new AnimatedNumber(
+      0,
+      { durationMs: Number.POSITIVE_INFINITY },
+      0
+    );
+    inf.setTarget(1, 0);
+    expect(inf.settled(0)).toBe(true);
+  });
 });
 
 describe("subCellBar", () => {
@@ -172,13 +198,16 @@ describe("subCellBar", () => {
     expect(subCellBar(0.5, 0)).toBe("[]");
   });
 
-  it("keeps barFor identical to the existing progressBar contract", () => {
+  it("keeps barFor identical to the old output at whole-cell boundaries", () => {
     expect(progressBar(0, 0, 10)).toBe("[░░░░░░░░░░]");
     expect(progressBar(5, 10, 10)).toBe("[█████░░░░░]");
     expect(progressBar(10, 10, 10)).toBe("[██████████]");
     expect(progressBar(3, 3, 2)).toBe("[██]");
     expect(progressBar(11, 10, 10)).toBe("[██████████]");
-    expect(barFor(5, 10, 10)).toBe(progressBar(5, 10, 10));
+    expect(barFor(5, 10, 10)).toBe("[█████░░░░░]");
+    expect(barFor(0, 0, 10)).toBe("[░░░░░░░░░░]");
+    expect(barFor(10, 10, 10)).toBe("[██████████]");
+    expect(barFor(11, 10, 10)).toBe("[██████████]");
     expect(progressBar(1, 3, BAR_WIDTH.mission).length).toBe(
       BAR_WIDTH.mission + 2
     );
@@ -201,7 +230,7 @@ describe("steady-width formatting", () => {
   it("renders elapsed time with a stable unit and zero-padded seconds", () => {
     expect(elapsedLabel(0)).toBe("0min 00s");
     expect(elapsedLabel(20 * 60_000 + 4000)).toBe("20min 04s");
-    expect(elapsedLabel(61 * 60_000)).toBe("1h 01min");
+    expect(elapsedLabel(61 * 60_000)).toBe("1h 01min 00s");
   });
 
   it("renders compact durations", () => {
@@ -241,12 +270,7 @@ describe("MotionClock", () => {
   });
 
   it("paints zero frames at rest", () => {
-    const { advance } = virtualClock();
-    const clock = new MotionClock({
-      now: () => 0,
-      schedule: () => 1,
-      cancel: () => {},
-    });
+    const { clock, advance } = virtualClock();
     advance(5000);
     expect(clock.activeCount).toBe(0);
     expect(clock.running).toBe(false);
@@ -326,17 +350,76 @@ describe("MotionClock", () => {
     expect(clock.running).toBe(false);
   });
 
+  it("reschedules the armed timer when a new lease is due sooner", () => {
+    const { clock, advance } = virtualClock();
+    const fast: number[] = [];
+    const slow: number[] = [];
+    clock.lease({
+      id: "slow",
+      intervalMs: 1000,
+      onFrame: (now) => {
+        slow.push(now);
+      },
+    });
+    clock.lease({
+      id: "fast",
+      intervalMs: 80,
+      onFrame: (now) => {
+        fast.push(now);
+      },
+    });
+
+    advance(80);
+    expect(fast).toHaveLength(1);
+    expect(slow).toHaveLength(0);
+    clock.dispose();
+  });
+
+  it("ignores a stale release after the same id is re-leased", () => {
+    const { clock } = virtualClock();
+    const stale = clock.lease({
+      id: "same",
+      intervalMs: 80,
+      onFrame: () => {
+        /* empty */
+      },
+    });
+    clock.lease({
+      id: "same",
+      intervalMs: 80,
+      onFrame: () => {
+        /* empty */
+      },
+    });
+    stale();
+    expect(clock.activeCount).toBe(1);
+    expect(clock.running).toBe(true);
+    clock.dispose();
+  });
+
   it("clears every consumer on dispose", () => {
     const { clock, pending } = virtualClock();
-    clock.lease({ id: "a", intervalMs: 80, onFrame: () => {} });
-    clock.lease({ id: "b", intervalMs: 1000, onFrame: () => {} });
+    clock.lease({
+      id: "a",
+      intervalMs: 80,
+      onFrame: () => {
+        /* empty */
+      },
+    });
+    clock.lease({
+      id: "b",
+      intervalMs: 1000,
+      onFrame: () => {
+        /* empty */
+      },
+    });
     clock.dispose();
     expect(clock.activeCount).toBe(0);
     expect(pending).toHaveLength(0);
   });
 
-  it("anchors phase to the shared clock so a late frame slows motion instead of jumping", () => {
-    const { clock, advance } = virtualClock();
+  it("anchors phase to the shared clock so a late frame lands on the wall-clock position", () => {
+    const { clock, advance, jump } = virtualClock();
     const seen: number[] = [];
     const anchor = clock.now();
     clock.lease({
@@ -349,9 +432,11 @@ describe("MotionClock", () => {
 
     advance(80);
     expect(seen[0]).toBeCloseTo(0.2);
-    // A frame arrives 240 ms late: phase lands on the wall-clock position, so
-    // the bar slows down instead of skipping a whole step.
-    advance(240);
+    // The next frame arrives 240 ms late: it lands on the wall-clock phase,
+    // skipping intermediate positions instead of drifting behind real time.
+    jump(240);
+    advance(1);
+    expect(seen).toHaveLength(2);
     expect(seen.at(-1)).toBeCloseTo(0.8);
     clock.dispose();
   });
@@ -397,7 +482,7 @@ describe("MotionClock", () => {
     setMotionClock(clock);
     try {
       const { mission, tui } = overlayHarness();
-      const component: any = missionControlOverlay(mission)(tui as any);
+      const component = missionControlOverlay(mission)(tui);
       component.render(80);
 
       expect(clock.activeCount).toBe(1);
@@ -429,10 +514,17 @@ describe("MotionClock", () => {
         f.status = "pending";
         f.startedAt = undefined;
       }
-      const tui = { hideOverlay: () => {}, requestRender: () => {} };
-      const component: any = missionControlOverlay(mission)(tui as any);
+      const tui = {
+        hideOverlay: () => {
+          /* empty */
+        },
+        requestRender: () => {
+          /* empty */
+        },
+      } as unknown as TUI;
+      const component = missionControlOverlay(mission)(tui);
       const lines = component.render(80);
-      expect(lines.some((l: string) => l.includes("Progress:"))).toBe(true);
+      expect(lines.some((l) => l.includes("Progress:"))).toBe(true);
       expect(clock.activeCount).toBe(0);
       advance(2000);
       expect(pending).toHaveLength(0);
@@ -451,17 +543,42 @@ describe("MotionClock", () => {
       mission.milestones[0]!.features[2]!.status = "active";
       mission.milestones[0]!.features[2]!.startedAt = clock.now() - 20 * 60_000;
       mission.activeFeatureId = mission.milestones[0]!.features[2]!.id;
-      const component: any = missionControlOverlay(mission)(tui as any);
+      const component = missionControlOverlay(mission)(tui);
       component.render(80);
 
       expect(clock.activeCount).toBeGreaterThan(0);
-      expect(
-        component.render(80).some((l: string) => l.includes("Active 20min"))
-      ).toBe(true);
+      expect(component.render(80).some((l) => l.includes("Active 20min"))).toBe(
+        true
+      );
 
       component.dispose();
       expect(clock.activeCount).toBe(0);
       expect(clock.running).toBe(false);
+    } finally {
+      setMotionClock(null);
+    }
+  });
+
+  it("does not lease the elapsed clock for a completed feature", () => {
+    const { clock, advance, pending } = virtualClock();
+    setMotionClock(clock);
+    try {
+      const { mission, tui } = overlayHarness();
+      const done = mission.milestones[0]!.features[0]!;
+      done.status = "done";
+      done.startedAt = clock.now() - 5 * 60_000;
+      // /mission done leaves activeFeatureId pointing at the finished feature.
+      mission.activeFeatureId = done.id;
+      const component = missionControlOverlay(mission)(tui);
+      component.render(80);
+
+      advance(DURATION.entry + 160);
+      expect(clock.activeCount).toBe(0);
+      expect(pending).toHaveLength(0);
+      expect(component.render(80).some((l) => l.includes("⏱ Active"))).toBe(
+        false
+      );
+      component.dispose();
     } finally {
       setMotionClock(null);
     }

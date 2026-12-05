@@ -5,7 +5,6 @@ import {
   getMissionPhase,
   progress,
 } from "../core/state.js";
-import { barFor } from "../ui/motion/bar.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // UI Primitives (inline — tiny helpers, not worth a separate file)
@@ -16,7 +15,12 @@ export function clip(text: string, max = 88): string {
 }
 
 export function progressBar(done: number, total: number, width = 16): string {
-  return barFor(done, total, width);
+  // Legacy whole-cell contract: this text feeds agent context, where partial
+  // glyphs would change pinned output. barFor/subCellBar own sub-cell fills.
+  if (total === 0) return `[${"░".repeat(width)}]`;
+  const ratio = Math.max(0, Math.min(1, done / total));
+  const filled = Math.round(ratio * width);
+  return `[${"█".repeat(filled)}${"░".repeat(width - filled)}]`;
 }
 
 export function featureStatusIcon(status: string): string {
@@ -316,8 +320,8 @@ export function completionSignal(text: string): boolean {
 export function dependsOnChain(
   mission: MissionState,
   feature: Feature
-): Array<{ id: string; status: string; title: string }> {
-  const chain: Array<{ id: string; status: string; title: string }> = [];
+): { id: string; status: string; title: string }[] {
+  const chain: { id: string; status: string; title: string }[] = [];
   const visited = new Set<string>();
 
   function trace(fId: string): void {
@@ -347,7 +351,7 @@ export function dependsOnChain(
  * E.g.: "🔗 F001(•) Plan → F002(⏳) Scope → F003(⛔) Blocked"
  */
 export function formatDepChain(
-  chain: Array<{ id: string; status: string; title?: string }>
+  chain: { id: string; status: string; title?: string }[]
 ): string {
   if (!chain.length) return "";
   const statusIcon: Record<string, string> = {

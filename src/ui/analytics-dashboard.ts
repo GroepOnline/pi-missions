@@ -6,7 +6,7 @@
  */
 
 import type { MissionState, Feature, Milestone } from "../core/types.js";
-import { BAR_WIDTH, subCellBar } from "./motion/index.js";
+import { subCellBar } from "./motion/index.js";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Types
@@ -197,11 +197,7 @@ export class AnalyticsDashboard {
   /**
    * Generate progress bar
    */
-  generateProgressBar(
-    value: number,
-    max: number,
-    width: number = BAR_WIDTH.token
-  ): string {
+  generateProgressBar(value: number, max: number, width: number = 30): string {
     const percentage = max > 0 ? value / max : 0;
     return `${subCellBar(percentage, width)} ${(percentage * 100).toFixed(1)}%`;
   }

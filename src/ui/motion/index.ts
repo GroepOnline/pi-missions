@@ -45,5 +45,6 @@ export {
   MOTION_ELAPSED_MS,
   MOTION_FRAME_MS,
   MOTION_SETTLE_FRAMES,
+  STEP_MARK,
   THRESHOLD,
 } from "./tokens.js";

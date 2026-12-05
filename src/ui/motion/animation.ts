@@ -16,14 +16,17 @@ export class AnimatedNumber {
   private from: number;
   private to: number;
   private startMs: number;
-  private readonly durationMs: number;
+  private durationMs: number;
   private readonly easingName: EasingName;
 
   constructor(initial: number, options: AnimatedNumberOptions, now = 0) {
     this.from = initial;
     this.to = initial;
     this.startMs = now;
-    this.durationMs = Math.max(0, options.durationMs);
+    // Non-finite durations can never settle; treat them as instant.
+    this.durationMs = Number.isFinite(options.durationMs)
+      ? Math.max(0, options.durationMs)
+      : 0;
     this.easingName = options.easing ?? "cubicOut";
   }
 
@@ -35,9 +38,14 @@ export class AnimatedNumber {
     return this.durationMs;
   }
 
-  setTarget(target: number, now: number): void {
+  setTarget(target: number, now: number, durationMs?: number): void {
     const next = Number.isFinite(target) ? target : this.to;
     if (next === this.to) return;
+    if (durationMs !== undefined) {
+      this.durationMs = Number.isFinite(durationMs)
+        ? Math.max(0, durationMs)
+        : 0;
+    }
     // Interpolate from what is on screen, not from the previous target.
     this.from = this.valueAt(now);
     this.to = next;

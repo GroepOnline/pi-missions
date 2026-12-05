@@ -67,7 +67,7 @@ export function featureDescription(f: Feature, milestoneId: string): string {
 
 export function buildFeatureItems(
   mission: MissionState
-): Array<{ value: string; label: string; description: string }> {
+): { value: string; label: string; description: string }[] {
   let len = 1;
   for (const m of mission.milestones) {
     len += m.features.length;
@@ -174,11 +174,11 @@ class MissionControl implements Component {
   private tui: TUI;
   private onAction?: (featureId: string) => void;
   private selectedIdx = 0;
-  private flatItems: Array<{
+  private flatItems: {
     value: string;
     label: string;
     description: string;
-  }> = [];
+  }[] = [];
   private filter = "";
   private searchMode = false;
   private width = 80;
@@ -188,6 +188,7 @@ class MissionControl implements Component {
     durationMs: DURATION.entry,
     easing: "cubicOut",
   });
+  private fillPrimed = false;
   private readonly selectedFill = new AnimatedNumber(0, {
     durationMs: DURATION.move,
     easing: "cubicOut",
@@ -208,11 +209,11 @@ class MissionControl implements Component {
     this.flatItems = buildFeatureItems(mission);
   }
 
-  private visibleItems(): Array<{
+  private visibleItems(): {
     value: string;
     label: string;
     description: string;
-  }> {
+  }[] {
     if (!this.filter) return this.flatItems;
     const q = this.filter.toLowerCase();
     return this.flatItems.filter(
@@ -248,14 +249,26 @@ class MissionControl implements Component {
     // values: they retarget from what is on screen, so a navigation step
     // interpolates instead of snapping to a new width.
     const missionRatio = p.total > 0 ? p.done / p.total : 0;
-    this.fill.setTarget(missionRatio, now);
+    // First fill plays the entry curve; later retargets use the move curve.
+    this.fill.setTarget(
+      missionRatio,
+      now,
+      this.fillPrimed ? DURATION.move : DURATION.entry
+    );
+    this.fillPrimed = true;
     const filled = this.fill.valueAt(now);
     this.selectedFill.setTarget(
       selectedFeature ? acceptanceRatio(selectedFeature) : 0,
       now
     );
     const selectedFilled = this.selectedFill.valueAt(now);
-    this.wantsElapsed = Boolean(s.active?.startedAt);
+    // activeFeatureId can still point at a completed feature after
+    // /mission done; only a running feature owns an elapsed clock.
+    this.wantsElapsed = Boolean(
+      s.active &&
+      s.active.status === "active" &&
+      s.active.startedAt !== undefined
+    );
 
     const lines: string[] = [
       `${icon} Mission Control — ${this.mission.title}`,
@@ -478,6 +491,7 @@ class MissionControl implements Component {
       const item = this.visibleItems()[this.selectedIdx];
       if (item && item.value !== "__session_metrics__") {
         this.onAction?.(item.value);
+        this.dispose();
         this.tui.hideOverlay();
       }
       return true;
@@ -490,6 +504,7 @@ class MissionControl implements Component {
         this.tui.requestRender();
         return true;
       }
+      this.dispose();
       this.tui.hideOverlay();
       return true;
     }

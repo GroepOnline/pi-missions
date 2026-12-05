@@ -3,8 +3,8 @@
 // releases it once it settles. With no consumers the timer is torn down, so
 // a static dashboard costs zero frames and zero CPU.
 //
-// Pure in time: consumers receive `now` and derive their own phase, which
-// means a late frame slows motion instead of jumping it.
+// Pure in time: consumers receive `now` and derive their own phase, so a
+// late frame lands on the wall-clock position instead of drifting behind it.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { MOTION_FRAME_MS } from "./tokens.js";
@@ -39,6 +39,7 @@ export class MotionClock {
   private readonly cancel: (handle: unknown) => void;
   private handle: unknown | null = null;
   private armed = false;
+  private armedFor = Number.POSITIVE_INFINITY;
   private frames = 0;
 
   constructor(options: MotionClockOptions = {}) {
@@ -78,14 +79,19 @@ export class MotionClock {
 
   /** Lease frames. The returned function releases the lease early. */
   lease(consumer: FrameConsumer): () => void {
-    const intervalMs = Math.max(
-      1,
-      Math.round(consumer.intervalMs ?? MOTION_FRAME_MS)
-    );
+    const requested = consumer.intervalMs ?? MOTION_FRAME_MS;
+    const intervalMs = Number.isFinite(requested)
+      ? Math.max(1, Math.round(requested))
+      : MOTION_FRAME_MS;
     const dueAt = this.readNow() + intervalMs;
-    this.leases.set(consumer.id, { consumer, dueAt, tick: 0, intervalMs });
+    const entry: Lease = { consumer, dueAt, tick: 0, intervalMs };
+    this.leases.set(consumer.id, entry);
     this.arm();
-    return () => this.release(consumer.id);
+    return () => {
+      // Re-leasing the same id replaces the entry; a stale release must not
+      // delete the newer lease.
+      if (this.leases.get(consumer.id) === entry) this.release(consumer.id);
+    };
   }
 
   release(id: string): void {
@@ -101,6 +107,7 @@ export class MotionClock {
 
   private stop(): void {
     this.armed = false;
+    this.armedFor = Number.POSITIVE_INFINITY;
     if (this.handle !== null) {
       this.cancel(this.handle);
       this.handle = null;
@@ -108,22 +115,28 @@ export class MotionClock {
   }
 
   private arm(): void {
-    if (this.armed || this.leases.size === 0) return;
-    this.armed = true;
-    this.handle = this.schedule(() => this.tick(), this.nextDelay());
-  }
-
-  private nextDelay(): number {
-    let soonest = Number.POSITIVE_INFINITY;
+    if (this.leases.size === 0) return;
     const now = this.readNow();
+    let dueAt = Number.POSITIVE_INFINITY;
     for (const lease of this.leases.values()) {
-      soonest = Math.min(soonest, Math.max(0, lease.dueAt - now));
+      dueAt = Math.min(dueAt, lease.dueAt);
     }
-    return soonest === Number.POSITIVE_INFINITY ? MOTION_FRAME_MS : soonest;
+    const fireAt = Math.max(now, dueAt);
+    if (this.armed && fireAt >= this.armedFor) return;
+    // A new lease may be due before the armed timer: cancel and re-arm so the
+    // sooner consumer is not held back by an older, later deadline.
+    if (this.handle !== null) {
+      this.cancel(this.handle);
+      this.handle = null;
+    }
+    this.armed = true;
+    this.armedFor = fireAt;
+    this.handle = this.schedule(() => this.tick(), fireAt - now);
   }
 
   private tick(): void {
     this.armed = false;
+    this.armedFor = Number.POSITIVE_INFINITY;
     this.handle = null;
     if (this.leases.size === 0) return;
 
