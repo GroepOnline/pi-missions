@@ -138,6 +138,20 @@ describe("AnimatedNumber", () => {
     expect(a.valueAt(600)).toBeCloseTo(0.25);
   });
 
+  it("continues from the displayed value when a retarget shortens the duration", () => {
+    // Entry -> move is the overlay's real transition: 360 ms opening curve,
+    // then 180 ms per progress change. Sampling after the duration swap would
+    // re-evaluate this instant on the shorter curve and jump the value.
+    const a = new AnimatedNumber(0, { durationMs: 360, easing: "linear" }, 0);
+    a.setTarget(1, 0);
+    const displayed = a.valueAt(100);
+    expect(displayed).toBeCloseTo(100 / 360);
+
+    a.setTarget(0.5, 100, 180);
+    expect(a.valueAt(100)).toBeCloseTo(displayed);
+    expect(a.valueAt(280)).toBeCloseTo(0.5);
+  });
+
   it("produces deterministic values for the same timeline", () => {
     const run = () => {
       const a = new AnimatedNumber(
