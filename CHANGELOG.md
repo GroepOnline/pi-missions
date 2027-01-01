@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2027-01-01
+
+### Fixed
+
+- bump the npm_and_yarn group across 1 directory with 2 updates (#41)
+
 ## [0.16.0] - 2026-12-12
 
 ### Added
