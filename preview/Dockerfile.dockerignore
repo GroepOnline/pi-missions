@@ -1,0 +1,47 @@
+# Root-context preview input contract: compile source + tsconfig inputs,
+# copy schema asset and pack the generated dist. Never import local mission state.
+**
+!.gitignore
+!.npmignore
+!CHANGELOG.md
+!LICENSE
+!README.md
+!package-lock.json
+!package.json
+!preview
+preview/**
+!preview/smoke.sh
+!scripts
+scripts/**
+!scripts/copy-build-assets.mjs
+!src
+!src/**
+!tests
+!tests/**
+!tsconfig.json
+!tsup.config.ts
+
+# Runtime databases, secrets, generated dependency/cache state.
+**/.git
+**/.env
+**/.env.*
+**/.pi
+**/.ssh
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.db
+**/*.db-wal
+**/*.db-journal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.cache
+**/*.log
+**/*.tgz
+**/*.tsbuildinfo
